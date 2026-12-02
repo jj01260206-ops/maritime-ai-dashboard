@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>冷鏈與特種貨櫃港口堆場 AI 監控儀表板 (ex.xlsx)</title>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --accent: #0284c7;
+      --emerald: #059669;
+      --amber: #d97706;
+      --red: #dc2626;
+      --bg: #f0f4f8;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #dbeafe;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft JhengHei", "Noto Sans TC", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+    }
+    header {
+      background: linear-gradient(135deg, #172554 0%, #0369a1 100%);
+      color: #fff;
+      padding: 1.25rem 2rem;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+      box-shadow: 0 2px 10px rgba(23, 37, 84, 0.22);
+    }
+    header h1 { font-size: 1.35rem; font-weight: 700; }
+    header p { font-size: 0.88rem; color: #bae6fd; margin-top: 0.2rem; }
+    .nav-links { display: flex; gap: 0.6rem; }
+    .nav-links a {
+      color: #e0f2fe; text-decoration: none; font-size: 0.85rem;
+      padding: 0.45rem 0.9rem; border-radius: 6px; border: 1px solid rgba(255,255,255,0.28);
+    }
+    .nav-links a:hover, .nav-links a.active { background: rgba(255,255,255,0.2); color: #fff; }
+
+    .container { max-width: 1380px; margin: 1.5rem auto; padding: 0 1.25rem 3rem; }
+    .upload-panel {
+      background: var(--card); border: 2px dashed #7dd3fc; border-radius: 12px;
+      padding: 1.5rem; text-align: center; margin-bottom: 1.5rem;
+    }
+    .upload-panel.dragover { border-color: var(--accent); background: #f0f9ff; }
+    .upload-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; margin-top: 0.9rem; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.55rem 1.15rem; border-radius: 8px; border: none;
+      font-size: 0.9rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-secondary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--primary); border: 1px solid #cbd5e1; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status-bar { margin-top: 0.85rem; font-size: 0.88rem; color: var(--muted); }
+
+    .section-title {
+      font-size: 1.1rem; font-weight: 700; color: var(--primary);
+      margin: 1.5rem 0 0.85rem; display: flex; align-items: center; gap: 0.5rem;
+    }
+    .section-title::before {
+      content: ""; display: inline-block; width: 4px; height: 18px;
+      background: var(--accent); border-radius: 2px;
+    }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 1rem; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 0.9rem; margin-bottom: 1.25rem; }
+    .card {
+      background: var(--card); border-radius: 10px; padding: 1.1rem 1.25rem;
+      border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+    }
+    .kpi-label { font-size: 0.82rem; color: var(--muted); font-weight: 600; }
+    .kpi-value { font-size: 1.6rem; font-weight: 700; color: var(--primary); margin: 0.3rem 0; }
+    .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+    .badge { display: inline-block; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .badge-ok { background: #dcfce7; color: #166534; }
+    .badge-warn { background: #fef3c7; color: #92400e; }
+    .badge-bad { background: #fee2e2; color: #991b1b; }
+
+    .controls-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; align-items: end; }
+    .control-group label { display: flex; justify-content: space-between; font-size: 0.84rem; font-weight: 600; color: var(--primary); margin-bottom: 0.35rem; }
+    .control-group input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .control-group select { width: 100%; padding: 0.45rem 0.6rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; font-size: 0.88rem; }
+
+    .insight-list { list-style: none; display: flex; flex-direction: column; gap: 0.65rem; }
+    .insight-item { padding: 0.75rem 0.9rem; border-radius: 8px; font-size: 0.88rem; border-left: 4px solid var(--accent); background: #f8fafc; }
+    .insight-item.warn { border-left-color: var(--amber); background: #fffbeb; }
+    .insight-item.alert { border-left-color: var(--red); background: #fef2f2; }
+
+    .tabs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.75rem; }
+    .tab-btn { padding: 0.4rem 0.85rem; border: 1px solid var(--border); background: #f8fafc; border-radius: 6px; font-size: 0.84rem; cursor: pointer; font-family: inherit; }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+    .table-wrap { overflow-x: auto; max-height: 360px; border: 1px solid var(--border); border-radius: 8px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+    th, td { padding: 0.55rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #eff6ff; color: var(--primary); font-weight: 700; position: sticky; top: 0; }
+    .chart-box { position: relative; height: 290px; width: 100%; }
+    .hidden { display: none; }
+    footer { text-align: center; font-size: 0.8rem; color: var(--muted); padding: 1.5rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>高港冷鏈特種物流中心 — 堆場與通關 AI 儀表板（練習案例）</h1>
+      <p>冷凍櫃溫控風險偵測、危險品堆場負荷監控與海關查驗異常分析</p>
+    </div>
+    <nav class="nav-links">
+      <a href="index.htm">示範儀表板 (demo.xlsx)</a>
+      <a href="index2.html" class="active">練習儀表板 (ex.xlsx)</a>
+    </nav>
+  </header>
+
+  <main class="container">
+    <section class="upload-panel" id="dropZone">
+      <h2 style="font-size:1.05rem; color:var(--primary);">練習實作：上傳特種貨櫃與冷鏈資料檔（ex.xlsx）</h2>
+      <p style="font-size:0.86rem; color:var(--muted); margin-top:0.3rem;">
+        請拖曳 <code>ex.xlsx</code> 至此處，或點擊下方按鈕載入伺服器練習檔，調整冷鏈溫控與堆場警戒參數。
+      </p>
+      <div class="upload-actions">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display:none;" />
+        <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">📂 選擇 Excel 檔案</button>
+        <button class="btn btn-secondary" id="loadExBtn">❄️ 載入伺服器練習檔 (ex.xlsx)</button>
+        <button class="btn btn-outline" id="exportCsvBtn" disabled>⬇️ 匯出異常追蹤表 (CSV)</button>
+      </div>
+      <div class="status-bar" id="statusBar">尚未載入資料，請上傳 <strong>ex.xlsx</strong> 或點擊「載入伺服器練習檔」。</div>
+    </section>
+
+    <div id="dashboardContent" class="hidden">
+      <div class="section-title">1. 工作表關聯結構與 AI 風險診斷</div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:0.95rem; color:var(--primary); margin-bottom:0.6rem;">工作表欄位與關聯偵測</h3>
+          <div id="schemaSummary" style="font-size:0.85rem;"></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:0.95rem; color:var(--primary); margin-bottom:0.6rem;">AI 冷鏈與通關風險預警</h3>
+          <ul class="insight-list" id="aiInsights"></ul>
+        </div>
+      </div>
+
+      <div class="section-title">2. 監控參數即時調控面板</div>
+      <div class="card" style="margin-bottom:1.25rem;">
+        <div class="controls-grid">
+          <div class="control-group">
+            <label><span>溫控容許偏差 (°C)</span><span id="valTempTol">±2.0 °C</span></label>
+            <input type="range" id="paramTempTol" min="0.5" max="5.0" step="0.5" value="2.0" />
+          </div>
+          <div class="control-group">
+            <label><span>堆場安全使用率警戒 (%)</span><span id="valYardLimit">85%</span></label>
+            <input type="range" id="paramYardLimit" min="60" max="98" step="1" value="85" />
+          </div>
+          <div class="control-group">
+            <label><span>冷鏈電費模擬係數 (%)</span><span id="valElecFactor">100%</span></label>
+            <input type="range" id="paramElecFactor" min="70" max="150" step="5" value="100" />
+          </div>
+          <div class="control-group">
+            <label><span>異常處理時數門檻 (小時)</span><span id="valProcLimit">24 小時</span></label>
+            <input type="range" id="paramProcLimit" min="8" max="48" step="2" value="24" />
+          </div>
+          <div class="control-group">
+            <label><span>堆場分區篩選</span></label>
+            <select id="filterZone"><option value="ALL">全部堆場分區</option></select>
+          </div>
+          <div class="control-group">
+            <label><span>海關查驗方式</span></label>
+            <select id="filterInspect"><option value="ALL">全部查驗方式</option></select>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi-grid" id="kpiGrid"></div>
+
+      <div class="section-title">3. 冷鏈堆場與通關異常視覺化分析</div>
+      <div class="grid-2">
+        <div class="card">
+          <h3 style="font-size:0.95rem; color:var(--primary); margin-bottom:0.5rem;">各堆場分區平均儲位使用率 (%) vs 警戒線</h3>
+          <div class="chart-box"><canvas id="chartZoneUtil"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:0.95rem; color:var(--primary); margin-bottom:0.5rem;">各櫃型分類貨櫃數量與溫控警報數</h3>
+          <div class="chart-box"><canvas id="chartCargoClass"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:0.95rem; color:var(--primary); margin-bottom:0.5rem;">通關異常類別與衍生費用 (TWD)</h3>
+          <div class="chart-box"><canvas id="chartAbnormal"></canvas></div>
+        </div>
+        <div class="card">
+          <h3 style="font-size:0.95rem; color:var(--primary); margin-bottom:0.5rem;">各貨主模擬總電費與衍生費用 (TWD)</h3>
+          <div class="chart-box"><canvas id="chartCustCost"></canvas></div>
+        </div>
+      </div>
+
+      <div class="section-title">4. 關聯整合明細檢視</div>
+      <div class="card">
+        <div class="tabs" id="sheetTabs"></div>
+        <div class="table-wrap" id="tablePreview"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    高港冷鏈特種物流中心練習系統 ｜ 航港物流 AI 大數據分析教學配套網頁
+  </footer>
+
+  <script>
+    const state = { workbook: null, sheets: {}, sheetNames: [], activeTab: null, charts: {}, joinedRows: [] };
+    const fileInput = document.getElementById("fileInput");
+    const dropZone = document.getElementById("dropZone");
+    const statusBar = document.getElementById("statusBar");
+    const loadExBtn = document.getElementById("loadExBtn");
+    const exportCsvBtn = document.getElementById("exportCsvBtn");
+    const dashboardContent = document.getElementById("dashboardContent");
+
+    const paramTempTol = document.getElementById("paramTempTol");
+    const paramYardLimit = document.getElementById("paramYardLimit");
+    const paramElecFactor = document.getElementById("paramElecFactor");
+    const paramProcLimit = document.getElementById("paramProcLimit");
+    const filterZone = document.getElementById("filterZone");
+    const filterInspect = document.getElementById("filterInspect");
+
+    dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+    dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+    dropZone.addEventListener("drop", (e) => {
+      e.preventDefault(); dropZone.classList.remove("dragover");
+      if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+    });
+    fileInput.addEventListener("change", (e) => { if (e.target.files.length) handleFile(e.target.files[0]); });
+
+    loadExBtn.addEventListener("click", async () => {
+      try {
+        statusBar.innerHTML = "正在讀取伺服器 <strong>ex.xlsx</strong> ...";
+        const res = await fetch("./ex.xlsx");
+        if (!res.ok) throw new Error("無法取得 ex.xlsx（請確認透過 HTTP 伺服器開啟或手動上傳）");
+        parseWorkbook(await res.arrayBuffer(), "ex.xlsx");
+      } catch (err) {
+        statusBar.innerHTML = `<span style="color:var(--red);">載入失敗：${err.message}</span>`;
+      }
+    });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = (e) => parseWorkbook(e.target.result, file.name);
+      reader.readAsArrayBuffer(file);
+    }
+
+    function parseWorkbook(buf, fileName) {
+      const wb = XLSX.read(buf, { type: "array" });
+      state.workbook = wb;
+      state.sheetNames = wb.SheetNames;
+      state.sheets = {};
+      wb.SheetNames.forEach((n) => { state.sheets[n] = XLSX.utils.sheet_to_json(wb.Sheets[n], { defval: "" }); });
+      const total = Object.values(state.sheets).reduce((a, r) => a + r.length, 0);
+      statusBar.innerHTML = `✅ 已成功載入 <strong>${fileName}</strong>：共 <strong>${wb.SheetNames.length}</strong> 張工作表、合計 <strong>${total}</strong> 筆資料。`;
+      exportCsvBtn.disabled = false;
+      dashboardContent.classList.remove("hidden");
+
+      renderSchema();
+      populateFilters();
+      updateDashboard();
+      renderTabs();
+    }
+
+    function renderSchema() {
+      let html = `<table style="width:100%; font-size:0.82rem;"><thead><tr><th>工作表名稱</th><th>筆數</th><th>欄位數</th><th>關聯鍵</th></tr></thead><tbody>`;
+      state.sheetNames.forEach((n) => {
+        const rows = state.sheets[n];
+        const cols = rows.length ? Object.keys(rows[0]) : [];
+        const keys = cols.filter((c) => c.includes("編號") || c.includes("號碼"));
+        html += `<tr><td><strong>${n}</strong></td><td>${rows.length}</td><td>${cols.length}</td><td>${keys.join("、") || "-"}</td></tr>`;
+      });
+      html += `</tbody></table><p style="margin-top:0.6rem; color:var(--muted); font-size:0.8rem;">🔗 關聯：以 <code>貨櫃號碼</code> 串接清單、堆場與通關紀錄，並以 <code>客戶編號</code> 關聯貨主資料。</p>`;
+      document.getElementById("schemaSummary").innerHTML = html;
+    }
+
+    function populateFilters() {
+      const yards = state.sheets["堆場儲位監控"] || [];
+      const customs = state.sheets["通關與異常紀錄"] || [];
+      const zones = [...new Set(yards.map((y) => y["堆場分區"]).filter(Boolean))];
+      const insps = [...new Set(customs.map((c) => c["海關查驗方式"]).filter(Boolean))];
+      filterZone.innerHTML = `<option value="ALL">全部堆場分區 (${zones.length})</option>` + zones.map((z) => `<option value="${z}">${z}</option>`).join("");
+      filterInspect.innerHTML = `<option value="ALL">全部查驗方式 (${insps.length})</option>` + insps.map((i) => `<option value="${i}">${i}</option>`).join("");
+    }
+
+    function updateDashboard() {
+      if (!state.workbook) return;
+      const tempTol = Number(paramTempTol.value);
+      const yardLimit = Number(paramYardLimit.value);
+      const elecFactor = Number(paramElecFactor.value) / 100;
+      const procLimit = Number(paramProcLimit.value);
+
+      document.getElementById("valTempTol").textContent = `±${tempTol.toFixed(1)} °C`;
+      document.getElementById("valYardLimit").textContent = `${yardLimit}%`;
+      document.getElementById("valElecFactor").textContent = `${Math.round(elecFactor * 100)}%`;
+      document.getElementById("valProcLimit").textContent = `${procLimit} 小時`;
+
+      const customers = Object.fromEntries((state.sheets["貨主客戶資料"] || []).map((c) => [c["客戶編號"], c]));
+      const yardMap = Object.fromEntries((state.sheets["堆場儲位監控"] || []).map((y) => [y["貨櫃號碼"], y]));
+      const cusMap = Object.fromEntries((state.sheets["通關與異常紀錄"] || []).map((c) => [c["貨櫃號碼"], c]));
+      const containers = state.sheets["特種貨櫃清單"] || [];
+
+      const selZone = filterZone.value;
+      const selInsp = filterInspect.value;
+
+      const joined = containers.map((cnt) => {
+        const cust = customers[cnt["客戶編號"]] || {};
+        const yard = yardMap[cnt["貨櫃號碼"]] || {};
+        const cus = cusMap[cnt["貨櫃號碼"]] || {};
+        const isTempControlled = String(cnt["櫃型分類"]).includes("冷凍") || String(cnt["櫃型分類"]).includes("恆溫");
+        const diff = isTempControlled ? Math.abs(Number(cnt["實際監測溫度_C"]) - Number(cnt["設定溫度_C"])) : 0;
+        const tempAlert = isTempControlled && diff > tempTol;
+        const simElecCost = Math.round((Number(yard["在場天數"]) || 0) * (Number(yard["每日電費_TWD"]) || 0) * elecFactor);
+        return {
+          貨櫃號碼: cnt["貨櫃號碼"],
+          貨主名稱: cust["貨主名稱"] || cnt["客戶編號"],
+          櫃型分類: cnt["櫃型分類"],
+          堆場分區: yard["堆場分區"] || "-",
+          儲位使用率: Number(yard["儲位使用率_%"]) || 0,
+          溫差_C: +diff.toFixed(1),
+          即時溫控判定: isTempControlled ? (tempAlert ? "⚠️ 異常警報" : "✅ 正常") : "非溫控",
+          海關查驗方式: cus["海關查驗方式"] || "-",
+          異常類別: cus["異常類別"] || "無異常",
+          處理時數_小時: Number(cus["處理時數_小時"]) || 0,
+          模擬電費_TWD: simElecCost,
+          衍生費用_TWD: Number(cus["衍生費用_TWD"]) || 0
+        };
+      }).filter((r) => (selZone === "ALL" || r["堆場分區"] === selZone) && (selInsp === "ALL" || r["海關查驗方式"] === selInsp));
+
+      state.joinedRows = joined;
+
+      const tempAlerts = joined.filter((r) => r["即時溫控判定"].includes("異常")).length;
+      const overProc = joined.filter((r) => r["處理時數_小時"] > procLimit).length;
+      const totalElec = joined.reduce((s, r) => s + r["模擬電費_TWD"], 0);
+      const totalPenalty = joined.reduce((s, r) => s + r["衍生費用_TWD"], 0);
+      const avgUtil = joined.length ? joined.reduce((s, r) => s + r["儲位使用率"], 0) / joined.length : 0;
+
+      document.getElementById("kpiGrid").innerHTML = [
+        { label: "監控貨櫃總數", val: `${joined.length} 櫃`, sub: "篩選後特種貨櫃數量", cls: "badge-ok", tag: "即時監控" },
+        { label: "溫控異常警報數", val: `${tempAlerts} 櫃`, sub: `容許偏差：±${tempTol.toFixed(1)}°C`, cls: tempAlerts > 5 ? "badge-bad" : "badge-warn", tag: "冷鏈風險" },
+        { label: "平均堆場使用率", val: `${avgUtil.toFixed(1)}%`, sub: `安全警戒線：${yardLimit}%`, cls: avgUtil > yardLimit ? "badge-bad" : "badge-ok", tag: avgUtil > yardLimit ? "高負荷" : "正常" },
+        { label: "模擬冷鏈電費總額", val: `NT$ ${totalElec.toLocaleString()}`, sub: `電費係數：${Math.round(elecFactor * 100)}%`, cls: "badge-ok", tag: "能源成本" },
+        { label: "通關異常衍生費用", val: `NT$ ${totalPenalty.toLocaleString()}`, sub: "含罰鍰與滯留處置費", cls: totalPenalty > 100000 ? "badge-warn" : "badge-ok", tag: "合規成本" },
+        { label: "超時處理案件數", val: `${overProc} 件`, sub: `門檻：> ${procLimit} 小時`, cls: overProc > 10 ? "badge-bad" : "badge-warn", tag: "通關效率" }
+      ].map((k) => `
+        <div class="card">
+          <div class="kpi-label">${k.label}</div>
+          <div class="kpi-value">${k.val}</div>
+          <div class="kpi-sub">${k.sub} <span class="badge ${k.cls}">${k.tag}</span></div>
+        </div>
+      `).join("");
+
+      // Charts
+      const zoneAcc = {};
+      joined.forEach((r) => {
+        if (!zoneAcc[r["堆場分區"]]) zoneAcc[r["堆場分區"]] = { sum: 0, cnt: 0 };
+        zoneAcc[r["堆場分區"]].sum += r["儲位使用率"];
+        zoneAcc[r["堆場分區"]].cnt += 1;
+      });
+      const zLabels = Object.keys(zoneAcc);
+      const zUtils = zLabels.map((z) => +(zoneAcc[z].sum / zoneAcc[z].cnt).toFixed(1));
+      renderChart("chartZoneUtil", "bar", {
+        labels: zLabels,
+        datasets: [
+          { label: "平均使用率 (%)", data: zUtils, backgroundColor: zUtils.map((u) => u > yardLimit ? "rgba(220,38,38,0.8)" : "rgba(2,132,199,0.8)"), borderRadius: 6 },
+          { label: "安全警戒線", data: zLabels.map(() => yardLimit), type: "line", borderColor: "#d97706", borderDash: [6, 4], pointRadius: 0, borderWidth: 2 }
+        ]
+      });
+
+      const clsAcc = {};
+      joined.forEach((r) => {
+        if (!clsAcc[r["櫃型分類"]]) clsAcc[r["櫃型分類"]] = { total: 0, alert: 0 };
+        clsAcc[r["櫃型分類"]].total += 1;
+        if (r["即時溫控判定"].includes("異常")) clsAcc[r["櫃型分類"]].alert += 1;
+      });
+      const cLabels = Object.keys(clsAcc);
+      renderChart("chartCargoClass", "bar", {
+        labels: cLabels,
+        datasets: [
+          { label: "總櫃數", data: cLabels.map((c) => clsAcc[c].total), backgroundColor: "rgba(30,58,138,0.8)", borderRadius: 4 },
+          { label: "溫控警報數", data: cLabels.map((c) => clsAcc[c].alert), backgroundColor: "rgba(220,38,38,0.85)", borderRadius: 4 }
+        ]
+      });
+
+      const abnAcc = {};
+      joined.forEach((r) => {
+        if (r["異常類別"] !== "無異常") abnAcc[r["異常類別"]] = (abnAcc[r["異常類別"]] || 0) + r["衍生費用_TWD"];
+      });
+      renderChart("chartAbnormal", "doughnut", {
+        labels: Object.keys(abnAcc),
+        datasets: [{ data: Object.values(abnAcc), backgroundColor: ["#dc2626", "#d97706", "#0284c7", "#7c3aed"] }]
+      });
+
+      const custAcc = {};
+      joined.forEach((r) => {
+        custAcc[r["貨主名稱"]] = (custAcc[r["貨主名稱"]] || 0) + r["模擬電費_TWD"] + r["衍生費用_TWD"];
+      });
+      const topCust = Object.entries(custAcc).sort((a, b) => b[1] - a[1]);
+      renderChart("chartCustCost", "bar", {
+        labels: topCust.map((x) => x[0]),
+        datasets: [{ label: "模擬電費 + 衍生費用 (TWD)", data: topCust.map((x) => x[1]), backgroundColor: "rgba(5,150,105,0.8)", borderRadius: 5 }]
+      }, { indexAxis: "y" });
+
+      const maxZoneIdx = zUtils.indexOf(Math.max(...zUtils));
+      document.getElementById("aiInsights").innerHTML = `
+        <li class="insight-item ${tempAlerts > 0 ? "alert" : ""}">
+          <strong>冷鏈溫控風險：</strong>在 ±${tempTol.toFixed(1)}°C 容許偏差下，共有 <strong>${tempAlerts} 櫃</strong> 觸發溫控異常警報，建議立即派員檢修冷凍機組供電與門封。
+        </li>
+        <li class="insight-item ${zUtils[maxZoneIdx] > yardLimit ? "warn" : ""}">
+          <strong>堆場負荷預警：</strong>「${zLabels[maxZoneIdx] || "-"}」平均使用率達 <strong>${zUtils[maxZoneIdx] || 0}%</strong>，${zUtils[maxZoneIdx] > yardLimit ? "已超過安全警戒線，建議啟動疏運或調撥備用儲位。" : "目前堆場空間充足。"}
+        </li>
+        <li class="insight-item">
+          <strong>通關與異常成本：</strong>異常處理超時（>${procLimit} 小時）共 <strong>${overProc} 件</strong>，累計衍生費用達 <strong>NT$ ${totalPenalty.toLocaleString()}</strong>。
+        </li>
+      `;
+    }
+
+    function renderChart(id, type, data, extra = {}) {
+      if (state.charts[id]) state.charts[id].destroy();
+      state.charts[id] = new Chart(document.getElementById(id).getContext("2d"), {
+        type, data, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, ...extra }
+      });
+    }
+
+    function renderTabs() {
+      const all = ["🔗 關聯整合明細", ...state.sheetNames];
+      state.activeTab = all[0];
+      document.getElementById("sheetTabs").innerHTML = all.map((t, i) =>
+        `<button class="tab-btn ${i === 0 ? "active" : ""}" onclick="selectTab('${t.replace(/'/g, "\\'")}', this)">${t}</button>`
+      ).join("");
+      renderTable();
+    }
+    window.selectTab = function(t, btn) {
+      state.activeTab = t;
+      document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      renderTable();
+    };
+    function renderTable() {
+      const wrap = document.getElementById("tablePreview");
+      const rows = state.activeTab === "🔗 關聯整合明細" ? state.joinedRows : (state.sheets[state.activeTab] || []);
+      if (!rows.length) { wrap.innerHTML = "<p style='padding:1rem;'>無資料</p>"; return; }
+      const cols = Object.keys(rows[0]);
+      wrap.innerHTML = `<table><thead><tr>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>` +
+        rows.slice(0, 60).map((r) => `<tr>${cols.map((c) => `<td>${r[c]}</td>`).join("")}</tr>`).join("") + `</tbody></table>`;
+    }
+
+    exportCsvBtn.addEventListener("click", () => {
+      if (!state.joinedRows.length) return;
+      const cols = Object.keys(state.joinedRows[0]);
+      const csv = [cols.join(","), ...state.joinedRows.map((r) => cols.map((c) => `"${String(r[c]).replace(/"/g, '""')}"`).join(","))].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" }));
+      a.download = "高港冷鏈特種物流_異常分析表.csv";
+      a.click();
+    });
+
+    [paramTempTol, paramYardLimit, paramElecFactor, paramProcLimit, filterZone, filterInspect].forEach((el) => {
+      el.addEventListener("input", () => { updateDashboard(); if (state.activeTab === "🔗 關聯整合明細") renderTable(); });
+    });
+  </script>
+</body>
+</html>
